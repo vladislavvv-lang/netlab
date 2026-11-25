@@ -1,0 +1,12 @@
+[
+  {"code": "DRAFT-01", "suite": "draft", "kind": "path", "device": "DIST-2", "name": "Пользователь пингует сервер",
+   "proto": "icmp", "src": "10.0.10.5", "dst": "10.0.20.10", "expect": "BLOCKED"},
+  {"code": "DRAFT-02", "suite": "draft", "kind": "acl", "device": "DIST-2", "name": "Опечатка в адресе",
+   "proto": "tcp", "src": "10.0.300.5", "dst": "10.0.20.10", "port": 443, "expect": "permit"},
+  {"code": "DRAFT-03", "suite": "draft", "kind": "acl", "device": "DIST-2", "name": "Порт вне диапазона",
+   "proto": "tcp", "src": "10.0.10.5", "dst": "10.0.20.10", "port": 70000, "expect": "permit"},
+  {"code": "DRAFT-04", "suite": "draft", "kind": "ping", "device": "DIST-2", "name": "Неизвестный вид сценария",
+   "src": "10.0.10.5", "dst": "10.0.20.10", "expect": "ok"},
+  {"code": "DRAFT-05", "suite": "draft", "kind": "acl", "device": "DIST-2", "name": "Ожидание не из списка",
+   "proto": "tcp", "src": "10.0.10.5", "dst": "10.0.20.10", "port": 443, "expect": "allowed"}
+]
