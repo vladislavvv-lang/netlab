@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Прогон №{{ run.id }}{% endblock %}
+{% block content %}
+<h1>Прогон №{{ run.id }} <span class="muted">набор {{ run.suite }}, {{ run.started_at|local }}</span></h1>
+<div class="grid">
+  <div class="card kpi"><div class="l">Сценариев</div><div class="v">{{ run.total }}</div></div>
+  <div class="card kpi"><div class="l">Пройдено</div><div class="v ok">{{ run.passed }}</div></div>
+  <div class="card kpi"><div class="l">Провалено</div><div class="v {{ 'err' if run.failed }}">{{ run.failed }}</div></div>
+  <div class="card kpi"><div class="l">Ошибок</div><div class="v {{ 'err' if run.errors }}">{{ run.errors }}</div></div>
+</div>
+<form class="filters" method="get">
+  <div><label>Итог</label><select name="status"><option value="">все</option>{% for st in ['PASS', 'FAIL', 'ERROR'] %}<option value="{{ st }}" {{ 'selected' if status == st }}>{{ st|status_ru }}</option>{% endfor %}</select></div>
+  <div><button class="ghost">Показать</button></div>
+</form>
+<table>
+  <tr><th>Код</th><th>Вид</th><th>Устройство</th><th>Сценарий</th><th>Ожидание</th><th>Факт</th><th>Итог</th></tr>
+  {% for x in results %}
+  <tr><td><code>{{ x.code }}</code></td><td>{{ x.kind|kind_ru }}</td><td>{{ x.device }}</td>
+    <td>{{ x.name }}{% for d in x.details %}<div class="reason">{{ d }}</div>{% endfor %}</td>
+    <td>{{ expect_ru(x.kind, x.expect) }}</td><td>{{ expect_ru(x.kind, x.got) }}</td>
+    <td><span class="badge {{ x.status }}">{{ x.status|status_ru }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Нет сценариев с таким итогом</td></tr>{% endfor %}
+</table>
+{% endblock %}

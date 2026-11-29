@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Проверить трафик{% endblock %}
+{% block content %}
+<h1>Проверить трафик</h1>
+<form method="post" class="card">
+  <div class="form">
+    <div><label>Протокол</label><select name="proto">{% for p in ['tcp', 'udp', 'icmp', 'ip'] %}<option {{ 'selected' if form.proto == p }}>{{ p }}</option>{% endfor %}</select></div>
+    <div><label>Источник (IP)</label><input name="src" value="{{ form.src }}"></div>
+    <div><label>Назначение (IP)</label><input name="dst" value="{{ form.dst }}"></div>
+    <div><label>Порт</label><input name="port" value="{{ form.port }}"></div>
+  </div>
+  <div class="downs"><label>Отказы линков для этой проверки</label>
+    {% for x in stand.links %}<label class="chk"><input type="checkbox" name="down_links" value="{{ x.id }}" {{ 'checked' if x.id in form.down_links }} {{ 'disabled' if not x.enabled }}> {{ x.a }} – {{ x.b }}{% if not x.enabled %} <span class="muted">(отключён на стенде)</span>{% endif %}</label>{% endfor %}
+  </div>
+  <p><button>Проверить</button> <span class="muted">Сети: {% for n in stand.networks %}{{ n.name }} {{ n.cidr }}{% if not loop.last %}; {% endif %}{% endfor %}</span></p>
+</form>
+{% if errors %}
+<div class="card result"><h2>Данные не приняты</h2>{% for e in errors %}<div class="err">✖ {{ e }}</div>{% endfor %}</div>
+{% elif trace %}
+<div class="card result">
+  <h2>Итог: <span class="badge {{ trace.outcome }}">{{ trace.outcome|outcome_ru }}</span></h2>
+  {% if trace.path %}<p>Путь: <b>{{ trace.path|join(' → ') }}</b> ({{ trace.path|length - 1 }} перех.)</p>{% endif %}
+  {% if trace.reason %}<p class="{{ 'err' if trace.outcome != 'DELIVERED' }}">{{ trace.reason }}</p>{% endif %}
+  {% if trace.decisions %}
+  <table><tr><th>Устройство</th><th>ACL</th><th>Решение</th><th>Строка</th></tr>
+    {% for d in trace.decisions %}<tr><td>{{ d.device }}</td><td><code>{{ d.acl_name }}</code></td><td><span class="badge {{ d.action }}">{{ d.action }}</span></td>
+      <td>{% if d.seq %}строка {{ d.seq }}: <code>{{ d.entry }}</code>{% else %}неявный deny в конце списка{% endif %}</td></tr>{% endfor %}
+  </table>{% elif trace.path %}<p class="muted">На пути нет устройств с ACL.</p>{% endif %}
+</div>
+{% endif %}
+<div class="card" style="margin-top:16px">{{ svg|safe }}</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Трафик{% endblock %}
+{% block content %}
+<h1>Тестовый трафик</h1>
+<div class="grid">
+  {% for k in ['DELIVERED', 'BLOCKED', 'UNREACHABLE'] %}
+  <div class="card kpi"><div class="l">{{ k|outcome_ru }}</div><div class="v">{{ totals.get(k, 0) }}</div></div>
+  {% endfor %}
+</div>
+<div class="card" style="margin-bottom:16px"><h2>По сервисам</h2>
+<table><tr><th>Сервис</th><th class="num">Потоков</th><th class="num">Доставлено</th><th class="num">Заблокировано</th><th class="num">Нет маршрута</th></tr>
+{% for s in services %}<tr><td>{{ s.proto }}{% if s.port %}/{{ s.port }}{% endif %}</td><td class="num">{{ s.flows }}</td><td class="num">{{ s.delivered }}</td><td class="num">{{ s.blocked }}</td><td class="num">{{ s.unreachable }}</td></tr>{% endfor %}
+</table></div>
+<h2 class="sec">Журнал (последние {{ rows|length }})</h2>
+<form class="filters" method="get">
+  <div><label>Итог</label><select name="outcome"><option value="">все</option>{% for k in ['DELIVERED', 'BLOCKED', 'UNREACHABLE'] %}<option value="{{ k }}" {{ 'selected' if outcome == k }}>{{ k|outcome_ru }}</option>{% endfor %}</select></div>
+  <div><button class="ghost">Показать</button></div>
+</form>
+<table>
+  <tr><th>Время</th><th>Поток</th><th>Итог</th><th class="num">Переходов</th><th>Остановлен ACL</th><th>Отказ линка</th></tr>
+  {% for f in rows %}
+  <tr><td class="nowrap">{{ f.ts_utc|local }}</td><td><code>{{ f.proto }} {{ f.src_ip }} → {{ f.dst_ip }}{% if f.port %}:{{ f.port }}{% endif %}</code></td>
+    <td><span class="badge {{ f.outcome }}">{{ f.outcome|outcome_ru }}</span></td><td class="num">{{ f.hops }}</td>
+    <td>{% if f.outcome == 'BLOCKED' %}{{ f.acl_device }}: {{ 'строка ' ~ f.acl_seq if f.acl_seq else 'неявный deny' }}{% endif %}</td><td class="muted nowrap">{{ f.down }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Трафика нет: python -m app.main simulate</td></tr>{% endfor %}
+</table>
+{% endblock %}

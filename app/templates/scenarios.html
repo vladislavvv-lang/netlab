@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Сценарии{% endblock %}
+{% block content %}
+<h1>Сценарии</h1>
+<div class="card runbar">
+  <form method="post" action="/runs" class="filters">
+    <div><label>Набор</label><select name="suite">{% for s in suites %}<option {{ 'selected' if s == (suite or 'basic') }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><button>Запустить прогон</button></div>
+  </form>
+  <form method="get" class="filters">
+    <div><label>Показать набор</label><select name="suite"><option value="">все</option>{% for s in suites %}<option {{ 'selected' if s == suite }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><button class="ghost">Показать</button></div>
+  </form>
+</div>
+<table>
+  <tr><th>Код</th><th>Вид</th><th>Устройство</th><th>Сценарий</th><th>Ожидание</th><th>Набор</th><th></th></tr>
+  {% for s in items %}
+  <tr class="{{ '' if s.enabled else 'off' }}"><td><code>{{ s.code }}</code></td><td>{{ s.kind|kind_ru }}</td><td>{{ s.device }}</td>
+    <td>{{ s.name }}<div class="reason">
+      {% if s.kind in ('acl', 'path') %}{{ s.params.proto }} {{ s.params.src }} → {{ s.params.dst }}{% if s.params.port %}:{{ s.params.port }}{% endif %}{% endif %}
+      {% if s.kind == 'failover' %}{{ s.params.src }} → {{ s.params.dst }}{% if s.params.via %} через {{ s.params.via }}{% endif %}{% endif %}
+      {% if s.params.down %} · отказ: {% for x in s.params.down %}{{ x if x is string else x|join(' – ') }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+      {% if s.kind == 'config' %}строк-эталонов: {{ s.params.must|length }}{% if s.params.forbid %}, запрещённых: {{ s.params.forbid|length }}{% endif %}{% endif %}
+    </div></td>
+    <td>{{ expect_ru(s.kind, s.expect) }}</td><td>{{ s.suite }}</td>
+    <td><form method="post" action="/scenarios/{{ s.code }}/toggle"><button class="ghost small">{{ 'Выключить' if s.enabled else 'Включить' }}</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Сценариев нет: загрузите набор командой load</td></tr>{% endfor %}
+</table>
+{% endblock %}

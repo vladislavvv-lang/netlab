@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}ACL{% endblock %}
+{% block content %}
+<h1>Списки доступа (ACL)</h1>
+<p class="muted">Строки просматриваются сверху вниз, срабатывает первая совпавшая, в конце – неявный deny.
+{% if has_hits %}Срабатывания – сколько пакетов тестового трафика совпало со строкой (как счётчики show access-lists).{% endif %}</p>
+{% for l in lists %}
+<div class="card acl" id="{{ l.device.code }}">
+  <h2><code>{{ l.device.acl_name }}</code> на {{ l.device.code }} <span class="muted">{{ l.device.name }}</span></h2>
+  {% for p in l.problems %}<div class="warn">⚠ {{ p }}</div>{% endfor %}
+  <table>
+    <tr><th class="num">№</th><th>Действие</th><th>Протокол</th><th>Источник</th><th>Назначение</th><th>Порт</th><th>Комментарий</th>{% if has_hits %}<th class="num">Срабатываний</th>{% endif %}<th></th></tr>
+    {% for e in l.entries %}
+    <tr><td class="num">{{ e.seq }}</td><td><span class="badge {{ e.action }}">{{ e.action }}</span></td><td>{{ e.proto }}</td>
+      <td><code>{{ e.src|wild }}</code></td><td><code>{{ e.dst|wild }}</code></td><td>{{ e.port or 'любой' }}</td><td class="muted">{{ e.remark }}</td>
+      {% if has_hits %}<td class="num">{{ hits.get((l.device.code, e.seq), 0) }}</td>{% endif %}
+      <td><form method="post" action="/acl/{{ l.device.code }}/{{ e.seq }}/delete" onsubmit="return confirm('Удалить строку {{ e.seq }}?')"><button class="ghost small">Удалить</button></form></td></tr>
+    {% endfor %}
+    <tr class="muted"><td></td><td colspan="{{ 8 if has_hits else 7 }}">deny ip any any – неявно, в конце списка</td></tr>
+  </table>
+  <form method="post" action="/acl/{{ l.device.code }}/add" class="filters addrow">
+    {% set f = form if form.code == l.device.code else {'action': 'deny', 'proto': 'tcp'} %}
+    <div><label>№ строки</label><input name="seq" value="{{ f.seq or '' }}" size="5" placeholder="25"></div>
+    <div><label>Действие</label><select name="action">{% for a in ['permit', 'deny'] %}<option {{ 'selected' if f.action == a }}>{{ a }}</option>{% endfor %}</select></div>
+    <div><label>Протокол</label><select name="proto">{% for p in ['ip', 'tcp', 'udp', 'icmp'] %}<option {{ 'selected' if f.proto == p }}>{{ p }}</option>{% endfor %}</select></div>
+    <div><label>Источник (сеть или any)</label><input name="src" value="{{ f.src or '' }}" placeholder="10.0.40.0/24"></div>
+    <div><label>Назначение</label><input name="dst" value="{{ f.dst or '' }}" placeholder="any"></div>
+    <div><label>Порт</label><input name="port" value="{{ f.port or '' }}" size="6" placeholder="443"></div>
+    <div><label>Комментарий</label><input name="remark" value="{{ f.remark or '' }}"></div>
+    <div><button>Добавить строку</button></div>
+  </form>
+  {% if error and error.code == l.device.code %}<div class="err">{% for m in error.messages %}<div>✖ {{ m }}</div>{% endfor %}</div>{% endif %}
+  <details><summary>Текст конфигурации</summary><pre>{{ l.text }}</pre></details>
+</div>
+{% endfor %}
+{% endblock %}

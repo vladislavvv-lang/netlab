@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Конфигурация {{ device.code }}{% endblock %}
+{% block content %}
+<h1>Конфигурация {{ device.code }} <span class="muted">{{ device.name }}</span></h1>
+<div class="tabs">{% for c in devices %}<a href="/config/{{ c }}" class="{{ 'on' if c == active_code }}">{{ c }}</a>{% endfor %}</div>
+<div class="two">
+  <div class="card"><h2>Сформированная конфигурация <a class="small" href="/api/devices/{{ device.code }}/config">скачать .cfg</a></h2><pre class="cfg">{{ text }}</pre></div>
+  <div class="card"><h2>Проверка политики</h2>
+    {% if problems %}{% for p in problems %}<div class="warn">⚠ {{ p }}</div>{% endfor %}
+    {% else %}<p><span class="badge PASS">замечаний нет</span></p>{% endif %}
+    <p class="muted">Проверяется: имя совпадает с кодом устройства, управление только по SSH, Telnet запрещён, ACL применён
+      к интерфейсам и не содержит строк, которые никогда не сработают.</p>
+  </div>
+</div>
+{% endblock %}
