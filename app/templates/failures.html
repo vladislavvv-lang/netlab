@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Отказы{% endblock %}
+{% block content %}
+<h1>Анализ одиночных отказов</h1>
+<p class="muted">Стенд по очереди «роняет» каждый линк и каждое устройство и проверяет, какие пары устройств теряют связь.
+Связанных пар устройств сейчас: {{ pairs }}. Отказ, после которого связь теряется, – единая точка отказа.
+{% if isolated %}Не подключены к стенду и в анализ не входят: {{ isolated|join(', ') }}.{% endif %}</p>
+<table>
+  <tr><th>Отказ</th><th>Что отказало</th><th class="num">Потеряно пар</th><th>Кто теряет связь</th></tr>
+  {% for x in rows %}
+  <tr><td>{{ 'линк' if x.kind == 'link' else 'устройство' }}</td><td><b>{{ x.what }}</b></td>
+    <td class="num {{ 'err' if x.lost }}">{{ x.lost|length }}</td>
+    <td>{% if x.lost %}{% for a, b in x.lost[:8] %}<span class="pair">{{ a }} ↔ {{ b }}</span>{% endfor %}{% if x.lost|length > 8 %} <span class="muted">и ещё {{ x.lost|length - 8 }}</span>{% endif %}
+      {% else %}<span class="badge PASS">остальные не теряют связь</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

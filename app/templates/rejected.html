@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Ошибки данных{% endblock %}
+{% block content %}
+<h1>Данные, не прошедшие проверку</h1>
+<table>
+  <tr><th>Получено</th><th>Источник</th><th>Причина</th><th>Исходные данные</th></tr>
+  {% for r in rows %}
+  <tr><td class="nowrap">{{ r.received_at|local }}</td><td>{{ r.source }}</td><td class="err">{{ r.reason }}</td><td><code class="raw">{{ r.raw }}</code></td></tr>
+  {% else %}<tr><td colspan="4" class="muted">Ошибок нет</td></tr>{% endfor %}
+</table>
+{% endblock %}

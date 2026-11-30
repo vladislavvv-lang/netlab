@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Сводка{% endblock %}
+{% block content %}
+<h1>Сводка</h1>
+{% set last = runs[0] if runs else None %}
+<div class="grid">
+  <div class="card kpi"><div class="l">Оборудование</div><div class="v">{{ stand.devices|length }}</div>
+    <div class="s">линков {{ stand.links|length }}, отключено {{ stand.links|rejectattr('enabled')|list|length }}</div></div>
+  <div class="card kpi"><div class="l">Последний прогон</div>
+    {% if last %}<div class="v">{{ last.passed }} / {{ last.total }}</div>
+    <div class="s">№{{ last.id }}, {{ last.started_at|local }}{% if last.failed or last.errors %} · <b class="err">провалено {{ last.failed + last.errors }}</b>{% endif %}</div>
+    {% else %}<div class="v">–</div><div class="s">прогонов ещё не было</div>{% endif %}</div>
+  <div class="card kpi"><div class="l">Тестовый трафик</div><div class="v">{{ totals.values()|sum }}</div>
+    <div class="s">доставлено {{ totals.get('DELIVERED', 0) }}, заблокировано {{ totals.get('BLOCKED', 0) }}, нет маршрута {{ totals.get('UNREACHABLE', 0) }}</div></div>
+  <div class="card kpi"><div class="l">Единые точки отказа</div><div class="v">{{ spof|length }}</div>
+    <div class="s"><a href="/failures">анализ одиночных отказов</a></div></div>
+</div>
+<div class="two">
+  <div class="card">
+    <h2>Схема стенда</h2>
+    {{ svg|safe }}
+    <div class="legend"><span><i style="background:#dbe7f6"></i>ядро</span><span><i style="background:#e3f1ec"></i>распределение</span><span><i style="background:#f3eee0"></i>доступ</span><span><i style="background:#fbe4e2"></i>межсетевой экран</span></div>
+  </div>
+  <div class="card">
+    <h2>Итоги по оборудованию (последний прогон)</h2>
+    <table>
+      <tr><th>Устройство</th><th class="num">Сценариев</th><th class="num">Пройдено</th><th>Итог</th></tr>
+      {% for d in devices %}
+      <tr><td><a href="/config/{{ d.code }}"><code>{{ d.code }}</code></a> <span class="muted">{{ d.name }}</span></td>
+        <td class="num">{{ d.total }}</td><td class="num">{{ d.passed or 0 }}</td>
+        <td>{% if not d.total %}<span class="muted">не проверялось</span>{% elif d.failed or d.errors %}<span class="badge FAIL">есть замечания</span>{% else %}<span class="badge PASS">пройдено</span>{% endif %}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">Нет данных</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+<div class="card" style="margin-top:16px">
+  <h2>Последние прогоны</h2>
+  <table>
+    <tr><th>№</th><th>Набор</th><th>Начат</th><th class="num">Сценариев</th><th class="num">Пройдено</th><th class="num">Провалено</th><th class="num">Ошибок</th></tr>
+    {% for r in runs %}<tr><td><a href="/runs/{{ r.id }}">№{{ r.id }}</a></td><td>{{ r.suite }}</td><td>{{ r.started_at|local }}</td>
+      <td class="num">{{ r.total }}</td><td class="num">{{ r.passed }}</td><td class="num {{ 'err' if r.failed }}">{{ r.failed }}</td><td class="num {{ 'err' if r.errors }}">{{ r.errors }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">Прогонов ещё не было: <a href="/scenarios">запустить</a></td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

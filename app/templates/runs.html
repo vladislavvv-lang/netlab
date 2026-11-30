@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Прогоны{% endblock %}
+{% block content %}
+<h1>Прогоны</h1>
+<table>
+  <tr><th>№</th><th>Набор</th><th>Начат</th><th>Длительность</th><th class="num">Сценариев</th><th class="num">Пройдено</th><th class="num">Провалено</th><th class="num">Ошибок</th><th>Итог</th></tr>
+  {% for r in items %}
+  <tr><td><a href="/runs/{{ r.id }}">№{{ r.id }}</a></td><td>{{ r.suite }}</td><td>{{ r.started_at|local }}</td>
+    <td>{{ ((r.finished_at - r.started_at).total_seconds() * 1000)|round|int }} мс</td>
+    <td class="num">{{ r.total }}</td><td class="num">{{ r.passed }}</td><td class="num {{ 'err' if r.failed }}">{{ r.failed }}</td><td class="num {{ 'err' if r.errors }}">{{ r.errors }}</td>
+    <td>{% if r.failed or r.errors %}<span class="badge FAIL">есть провалы</span>{% else %}<span class="badge PASS">все пройдены</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">Прогонов ещё не было: <a href="/scenarios">запустить</a></td></tr>{% endfor %}
+</table>
+{% endblock %}

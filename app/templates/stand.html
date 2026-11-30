@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Стенд{% endblock %}
+{% block content %}
+<h1>Стенд</h1>
+<div class="card">{{ svg|safe }}</div>
+<h2 class="sec">Оборудование</h2>
+<table>
+  <tr><th>Код</th><th>Наименование</th><th>Роль</th><th>Модель</th><th>IP управления</th><th>Инв. №</th><th>Сети</th><th>ACL</th><th class="num">Линков</th><th></th></tr>
+  {% for d in devices %}
+  <tr><td><code>{{ d.code }}</code></td><td>{{ d.name }}</td><td>{{ d.role|role_ru }}</td><td>{{ d.model }}</td><td>{{ d.mgmt_ip }}</td><td>{{ d.inventory }}</td>
+    <td>{% for n in nets.get(d.code, []) %}<div>{{ n.cidr }}{% if n.vlan %} <span class="muted">VLAN {{ n.vlan }}</span>{% endif %} {{ n.name }}</div>{% endfor %}</td>
+    <td>{% if d.acl_name %}<a href="/acl#{{ d.code }}">{{ d.acl_name }}</a>{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td class="num">{{ degree[d.code] }}</td><td><a href="/config/{{ d.code }}">конфигурация</a></td></tr>
+  {% endfor %}
+</table>
+<h2 class="sec">Линки</h2>
+<p class="muted">Отключённый линк участвует во всех проверках как отказ: так на стенде моделируется авария.</p>
+<table>
+  <tr><th>Линк</th><th>Порты</th><th>Состояние</th><th></th></tr>
+  {% for x in stand.links %}
+  <tr class="{{ '' if x.enabled else 'off' }}"><td>{{ x.a }} – {{ x.b }}</td><td><code>{{ x.a_port }}</code> – <code>{{ x.b_port }}</code></td>
+    <td>{% if x.enabled %}<span class="badge PASS">работает</span>{% else %}<span class="badge FAIL">отключён</span>{% endif %}</td>
+    <td><form method="post" action="/links/{{ x.id }}/toggle"><button class="ghost">{{ 'Отключить' if x.enabled else 'Включить' }}</button></form></td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
