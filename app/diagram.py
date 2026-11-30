@@ -19,6 +19,15 @@ def layout(devices, links):
             xs = [pos[n][0] for link in links for n in (link.a, link.b)
                   if code in (link.a, link.b) and n != code and n in pos]
             return (sum(xs) / len(xs) if xs else 0, code)
+        if r == 0:
+            # ядро - по центру над распределением, межсетевые экраны - справа от него
+            cores = sorted(c for c in rows[r] if devices[c].role == "core")
+            others = sorted(c for c in rows[r] if devices[c].role != "core")
+            for i, code in enumerate(cores):
+                pos[code] = (round(W / 2 + (i - (len(cores) - 1) / 2) * (NODE_W + 60)), 40)
+            for i, code in enumerate(others):
+                pos[code] = (round(W - NODE_W / 2 - 30 - i * (NODE_W + 30)), 40)
+            continue
         codes = sorted(rows[r], key=weight if r in (1, 2) else (lambda c: c))
         for i, code in enumerate(codes):
             pos[code] = (round(W * (i + 1) / (len(codes) + 1)), 40 + r * ROW_H)
