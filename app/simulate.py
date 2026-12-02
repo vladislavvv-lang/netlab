@@ -56,7 +56,7 @@ def generate(count, cidrs, links, seed=42, start=None, step_sec=3):
     for i in range(count):
         if left == 0:
             down = []
-            if links and rnd.random() < 0.04:
+            if links and rnd.random() < 0.015:
                 down, left = [tuple(rnd.choice(links))], rnd.randint(10, 25)
         if left:
             left -= 1
