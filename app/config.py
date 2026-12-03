@@ -31,9 +31,12 @@ def render_config(device, stand):
         lines += [f"interface vlan {MGMT_VLAN}", " description Управление", f" ip address {device.mgmt_ip} {mask}",
                   "!"]
     for n in sorted((x for x in stand.networks if x.device == device.code), key=lambda x: x.cidr):
+        if n.vlan == MGMT_VLAN:          # сеть управления уже описана выше
+            continue
         if n.net.prefixlen == 0:
-            lines += ["interface gi1/0/24", f" description uplink: {n.name or 'внешняя сеть'}", " ip address dhcp",
-                      "!"]
+            lines += ["interface gi1/0/24", f" description uplink: {n.name or 'внешняя сеть'}", " ip address dhcp"]
+            lines += [f" ip access-group {device.acl_name} in"] if device.acl_name else []
+            lines.append("!")
             continue
         gateway = next(n.net.hosts())
         lines += [f"vlan {n.vlan}", f" name {n.name}", "!", f"interface vlan {n.vlan}", f" description {n.name}",

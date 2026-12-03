@@ -24,6 +24,11 @@ def test_access_switch_gets_vlan_and_gateway():
     assert "vlan 40" in lines and " ip address 10.0.40.1 255.255.255.0" in lines
 
 
+def test_firewall_filters_internet_uplink_too():
+    text = render_config(STAND.devices["FW-1"], STAND)
+    assert " description uplink: Интернет" in text and text.count(" ip access-group INTERNET-IN in") == 2
+
+
 def test_disabled_link_is_shut_down():
     stand = replace(STAND, links=tuple(replace(x, enabled=x.id != 3) for x in STAND.links))
     text = render_config(stand.devices["DIST-1"], stand)
