@@ -24,13 +24,11 @@ SAMPLE = Path(ROOT / "exchange" / exchange.DEVICES_FILE)
 
 
 def reset(conn):
-    """Чистая база с исходным стендом: схема пересоздаёт удалённые строки ACL только при пустой таблице."""
+    """Чистая база с исходным стендом: все таблицы очищаются, init.sql заполняет стенд заново."""
     cur = conn.cursor()
-    for sql in ("DELETE FROM dbo.run_result", "DELETE FROM dbo.run", "DELETE FROM dbo.flow_hit", "DELETE FROM dbo.flow",
-                "DELETE FROM dbo.rejected_input", "DELETE FROM dbo.scenario", "DELETE FROM dbo.acl_entry",
-                "UPDATE dbo.link SET enabled = 1", "DELETE FROM dbo.device WHERE code NOT IN "
-                "('CORE-1', 'DIST-1', 'DIST-2', 'ACC-1', 'ACC-2', 'ACC-3', 'FW-1')"):
-        cur.execute(sql)
+    for table in ("run_result", "run", "flow_hit", "flow", "rejected_input", "scenario", "acl_entry", "network",
+                  "link", "device"):
+        cur.execute(f"DELETE FROM dbo.{table}")
     db.init_schema(SETTINGS)
 
 
