@@ -74,7 +74,7 @@ def test_run_is_saved_with_results(repo):
     service.load_scenarios(BASIC, repo)
     run_id, _ = service.run_suite(repo, now=lambda: NOW)
     run = repo.run(run_id)
-    assert (run["total"], run["passed"], run["failed"]) == (29, 26, 3)
+    assert (run["total"], run["passed"], run["failed"]) == (30, 27, 3)
     failed = [x["code"] for x in run["results"] if x["status"] == "FAIL"]
     assert failed == ["ACL-07", "PATH-04", "CFG-01"]
     assert run["results"][10]["details"][0] == "путь: ACC-3 → DIST-1 → ACC-1"

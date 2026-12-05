@@ -11,9 +11,9 @@ from tests.conftest import NOW, ROOT, STAND
 def test_load_basic_suite_then_again_gives_no_duplicates():
     repo = InMemoryRepository(STAND)
     items = json.loads((ROOT / "scenarios" / "basic.json").read_text(encoding="utf-8"))
-    assert service.load_scenarios(items, repo) == (29, 0, [])
-    assert service.load_scenarios(items, repo) == (0, 29, [])
-    assert len(repo.scenarios()) == 29
+    assert service.load_scenarios(items, repo) == (30, 0, [])
+    assert service.load_scenarios(items, repo) == (0, 30, [])
+    assert len(repo.scenarios()) == 30
 
 
 def test_draft_suite_errors_are_saved_with_reason():
@@ -29,7 +29,7 @@ def test_draft_suite_errors_are_saved_with_reason():
 def test_run_suite_saves_run_and_counts(repo):
     run_id, outcomes = service.run_suite(repo, "basic", now=lambda: NOW)
     run = repo.run(run_id)
-    assert (run["total"], run["passed"], run["failed"], run["errors"]) == (29, 26, 3, 0)
+    assert (run["total"], run["passed"], run["failed"], run["errors"]) == (30, 27, 3, 0)
     assert run["results"][0]["name"] == "HTTPS от пользователей к серверам разрешён"
 
 
@@ -37,13 +37,13 @@ def test_disabled_scenarios_are_not_run(repo):
     for code in ("ACL-07", "PATH-04", "CFG-01"):
         repo.set_scenario_enabled(code, False)
     _, outcomes = service.run_suite(repo, now=lambda: NOW)
-    assert len(outcomes) == 26 and all(o.status == "PASS" for o in outcomes)
+    assert len(outcomes) == 27 and all(o.status == "PASS" for o in outcomes)
 
 
 def test_fixing_acl_turns_run_green(repo):
     repo.delete_acl_entry("DIST-1", 10)
     _, outcomes = service.run_suite(repo, now=lambda: NOW)
-    assert Counter(o.status for o in outcomes) == {"PASS": 29}
+    assert Counter(o.status for o in outcomes) == {"PASS": 30}
 
 
 def test_add_acl_entry_rejects_duplicate_and_device_without_acl(repo):

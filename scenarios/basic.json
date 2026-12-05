@@ -64,5 +64,7 @@
    "must": ["interface vlan 99", "ip address 10.0.99.2 255.255.255.0", "ntp server 10.0.99.1",
             "logging host 10.0.99.5"], "expect": "compliant"},
   {"code": "CFG-05", "kind": "config", "device": "ACC-3", "name": "Конфигурация ACC-3: гостевой VLAN и аплинк",
-   "must": ["vlan 40", "ip address 10.0.40.1 255.255.255.0", "description to DIST-1 gi1/0/2"], "expect": "compliant"}
+   "must": ["vlan 40", "ip address 10.0.40.1 255.255.255.0", "description to DIST-1 gi1/0/2"], "expect": "compliant"},
+  {"code": "CFG-06", "kind": "config", "device": "ACC-2", "name": "Конфигурация ACC-2: серверный VLAN и аплинк",
+   "must": ["vlan 20", "ip address 10.0.20.1 255.255.255.0", "description to DIST-2 gi1/0/1"], "expect": "compliant"}
 ]

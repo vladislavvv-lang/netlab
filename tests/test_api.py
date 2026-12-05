@@ -28,7 +28,7 @@ def test_fix_acl_through_api_and_rerun(repo):
     assert c.delete("/api/acl/DIST-1/10").status_code == 404
     assert c.get("/api/acl/dist-1").json()["problems"] == []
     run = c.post("/api/runs").json()
-    assert (run["total"], run["passed"]) == (29, 29)
+    assert (run["total"], run["passed"]) == (30, 30)
 
 
 def test_add_acl_entry_codes(repo):

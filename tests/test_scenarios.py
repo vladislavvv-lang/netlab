@@ -84,4 +84,4 @@ def test_acl_scenario_on_device_without_acl_is_error():
 
 def test_summary_counts():
     s = engine.summary(engine.run_scenarios(basic_scenarios(), STAND))
-    assert s == {"total": 29, "passed": 26, "failed": 3, "errors": 0}
+    assert s == {"total": 30, "passed": 27, "failed": 3, "errors": 0}
