@@ -90,7 +90,10 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "version": __version__}
+        with repo() as r:
+            stand = r.stand()
+            scenarios = len(r.scenarios())
+        return {"status": "ok", "version": __version__, "devices": len(stand.devices), "scenarios": scenarios}
 
     @app.get("/api/topology")
     def api_topology():
