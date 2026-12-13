@@ -53,7 +53,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["python", "-m", "pytest", "-q"]
+    command: ["python", "-m", "pytest", "-q", "--cov=app", "--cov-report=term-missing"]
 
 volumes:
   mssql-data:
