@@ -13,6 +13,7 @@ class Settings:
     timezone: str = "Europe/Kaliningrad"   # время прогонов в отчётах и в 1С - местное
     exchange_dir: str = "exchange"
     scenarios_file: str = "scenarios/basic.json"
+    api_key: str = ""                      # ключ доступа для изменений стенда; пустой - изменения запрещены
 
     @classmethod
     def from_env(cls, env=None):
@@ -26,4 +27,5 @@ class Settings:
             timezone=env.get("TZ_NAME", cls.timezone),
             exchange_dir=env.get("EXCHANGE_DIR", cls.exchange_dir),
             scenarios_file=env.get("SCENARIOS_FILE", cls.scenarios_file),
+            api_key=env.get("API_KEY", cls.api_key).strip(),
         )

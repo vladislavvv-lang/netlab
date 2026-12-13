@@ -2,14 +2,21 @@
 
 Хранилище создаётся фабрикой repo_factory на каждый запрос (своё соединение с базой) - в тестах
 подставляется фабрика, которая возвращает InMemoryRepository.
+
+Изменения стенда (строки ACL, линки, включение сценариев) - только с ключом доступа api_key: в API ключ
+передаётся заголовком X-API-Key, в веб-панели его вводят в поле «Ключ доступа» (хранится в cookie).
+Чтение, разовая проверка пакета и прогоны сценариев стенд не меняют и доступны без ключа.
 """
+import hmac
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, Security
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
@@ -20,6 +27,36 @@ from .domain import EXPECT, KINDS, ROLES
 HERE = Path(__file__).resolve().parent
 OUTCOME_RU = {"DELIVERED": "Доставлен", "BLOCKED": "Заблокирован ACL", "UNREACHABLE": "Нет маршрута"}
 STATUS_RU = {"PASS": "Пройден", "FAIL": "Провален", "ERROR": "Ошибка"}
+KEY_HEADER = "X-API-Key"
+KEY_COOKIE = "netlab_key"
+
+
+class AccessDenied(Exception):
+    """Попытка изменить стенд без ключа (401) или с неверным ключом (403)."""
+
+    def __init__(self, status_code, detail):
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def key_problem(expected, given):
+    """Почему ключ не подходит: (код ответа, причина) или None, если подходит.
+    Если на сервере ключ не задан, изменения запрещены всем: стенд не остаётся открытым по ошибке."""
+    if not expected:
+        return 403, "изменения отключены: на сервере не задан ключ доступа (переменная API_KEY)"
+    if not given:
+        return 401, f"нужен ключ доступа: заголовок {KEY_HEADER} или поле «Ключ доступа» в веб-панели"
+    if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return 403, "неверный ключ доступа"
+    return None
+
+
+def local_path(url, default="/"):
+    """Путь внутри панели для возврата после ввода ключа: от адреса остаётся только путь, поэтому
+    увести пользователя на другой сайт через поле back или заголовок Referer нельзя."""
+    path = urlsplit(url or "").path
+    return path if path.startswith("/") and not path.startswith("//") and "\\" not in path else default
 
 
 class PacketIn(BaseModel):
@@ -51,7 +88,7 @@ def trace_json(trace):
                     for d in trace.decisions]}
 
 
-def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
+def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None, api_key=""):
     tz = ZoneInfo(tz_name)
     clock = now or (lambda: datetime.now(timezone.utc))
     app = FastAPI(title="Тестовый стенд сетевого оборудования", version=__version__)
@@ -76,11 +113,48 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
             if close:
                 close()
 
-    def page(request, name, **ctx):
-        return templates.TemplateResponse(request, name, {"active": name.split(".")[0], **ctx})
+    def page(request, name, status_code=200, **ctx):
+        ctx.setdefault("here", request.url.path)
+        ctx["key_ok"] = key_problem(api_key, request.cookies.get(KEY_COOKIE)) is None
+        return templates.TemplateResponse(request, name, {"active": name.split(".")[0], **ctx},
+                                          status_code=status_code)
 
     def has_sql(r):
         return hasattr(r, "query")
+
+    # ---------- ключ доступа ----------
+
+    key_header = APIKeyHeader(name=KEY_HEADER, auto_error=False,
+                              description="ключ доступа для изменений стенда (переменная окружения API_KEY)")
+
+    def require_key(request: Request, key: str | None = Security(key_header)):
+        """Зависимость маршрутов, меняющих стенд: ключ из заголовка (API) или из cookie (веб-панель)."""
+        problem = key_problem(api_key, key or request.cookies.get(KEY_COOKIE))
+        if problem:
+            raise AccessDenied(*problem)
+
+    changes = [Depends(require_key)]
+
+    @app.exception_handler(AccessDenied)
+    def access_denied(request: Request, exc: AccessDenied):
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        back = local_path(request.headers.get("referer"))
+        return page(request, "denied.html", status_code=exc.status_code, message=exc.detail, back=back,
+                    here=back)
+
+    @app.post("/key", include_in_schema=False)
+    def enter_key(key: str = Form(""), forget: str = Form(""), back: str = Form("/")):
+        """Поле «Ключ доступа» в шапке панели: верный ключ запоминается в cookie до закрытия браузера."""
+        response = RedirectResponse(local_path(back), status_code=303)
+        if forget:
+            response.delete_cookie(KEY_COOKIE)
+            return response
+        problem = key_problem(api_key, key.strip())
+        if problem:
+            raise AccessDenied(*problem)
+        response.set_cookie(KEY_COOKIE, key.strip(), httponly=True, samesite="strict")
+        return response
 
     # ---------- API ----------
 
@@ -106,7 +180,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
                 "networks": [{"cidr": n.cidr, "name": n.name, "vlan": n.vlan, "device": n.device}
                              for n in stand.networks]}
 
-    @app.patch("/api/links/{link_id}")
+    @app.patch("/api/links/{link_id}", dependencies=changes)
     def api_link(link_id: int, body: Switch):
         with repo() as r:
             if not r.set_link_enabled(link_id, body.enabled):
@@ -134,7 +208,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
                 "entries": [{"seq": e.seq, "action": e.action, "proto": e.proto, "src": e.src, "dst": e.dst,
                              "port": e.port, "remark": e.remark} for e in entries]}
 
-    @app.post("/api/acl/{code}", status_code=201)
+    @app.post("/api/acl/{code}", status_code=201, dependencies=changes)
     def api_acl_add(code: str, body: AclEntryIn):
         entry, errors = validate.check_acl_entry(body.model_dump())
         if errors:
@@ -146,7 +220,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
                 raise HTTPException(status_code=409, detail=str(exc))
         return {"device": code.upper(), "seq": entry.seq}
 
-    @app.delete("/api/acl/{code}/{seq}", status_code=204)
+    @app.delete("/api/acl/{code}/{seq}", status_code=204, dependencies=changes)
     def api_acl_delete(code: str, seq: int):
         with repo() as r:
             if not r.delete_acl_entry(code.upper(), seq):
@@ -168,7 +242,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
             return [{"code": s.code, "name": s.name, "kind": s.kind, "device": s.device, "params": s.params,
                      "expect": s.expect, "suite": s.suite, "enabled": s.enabled} for s in r.scenarios(suite)]
 
-    @app.patch("/api/scenarios/{code}")
+    @app.patch("/api/scenarios/{code}", dependencies=changes)
     def api_scenario_switch(code: str, body: Switch):
         with repo() as r:
             if not r.set_scenario_enabled(code.upper(), body.enabled):
@@ -218,7 +292,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
                     devices=sorted(stand.devices.values(), key=lambda d: (diagram.ROW.get(d.role, 2), d.code)),
                     svg=diagram.topology_svg(stand.devices, stand.links))
 
-    @app.post("/links/{link_id}/toggle")
+    @app.post("/links/{link_id}/toggle", dependencies=changes)
     def toggle_link(link_id: int):
         with repo() as r:
             current = {x.id: x.enabled for x in r.links()}
@@ -243,7 +317,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
     def acl_list(request: Request):
         return acl_page(request)
 
-    @app.post("/acl/{code}/add")
+    @app.post("/acl/{code}/add", dependencies=changes)
     def acl_add(request: Request, code: str, seq: str = Form(""), action: str = Form(""), proto: str = Form(""),
                 src: str = Form(""), dst: str = Form(""), port: str = Form(""), remark: str = Form("")):
         form = {"code": code, "seq": seq, "action": action, "proto": proto, "src": src, "dst": dst, "port": port,
@@ -259,7 +333,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
             return acl_page(request, error={"code": code, "messages": errors}, form=form)
         return RedirectResponse(f"/acl#{code}", status_code=303)
 
-    @app.post("/acl/{code}/{seq}/delete")
+    @app.post("/acl/{code}/{seq}/delete", dependencies=changes)
     def acl_delete(code: str, seq: int):
         with repo() as r:
             if not r.delete_acl_entry(code, seq):
@@ -274,7 +348,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None):
         shown = [s for s in items if not suite or s.suite == suite]
         return page(request, "scenarios.html", items=shown, suites=suites, suite=suite or "")
 
-    @app.post("/scenarios/{code}/toggle")
+    @app.post("/scenarios/{code}/toggle", dependencies=changes)
     def toggle_scenario(code: str):
         with repo() as r:
             current = {s.code: s.enabled for s in r.scenarios()}
