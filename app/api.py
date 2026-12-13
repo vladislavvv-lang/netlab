@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
-from . import __version__, acl, config, diagram, reports, service, topology, validate
+from . import __version__, acl, config, diagram, reports, service, spof, validate
 from .domain import EXPECT, KINDS, ROLES
 
 HERE = Path(__file__).resolve().parent
@@ -236,6 +236,21 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None, api_key="")
         return PlainTextResponse(config.render_config(device, stand),
                                  headers={"Content-Disposition": f'inline; filename="{device.code}.cfg"'})
 
+    @app.get("/api/spof")
+    def api_spof():
+        """Отчёт «Единые точки отказа»: все одиночные отказы с потерянными парами, итог, парные отказы."""
+        with repo() as r:
+            stand = r.stand()
+        return spof.build(stand)
+
+    @app.get("/api/spof.txt", response_class=PlainTextResponse)
+    def api_spof_text():
+        """Тот же отчёт текстом - как выводит команда spof."""
+        with repo() as r:
+            stand = r.stand()
+        return PlainTextResponse(spof.render_text(spof.build(stand)),
+                                 headers={"Content-Disposition": 'inline; filename="spof.txt"'})
+
     @app.get("/api/scenarios")
     def api_scenarios(suite: str | None = None):
         with repo() as r:
@@ -276,9 +291,8 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None, api_key="")
             runs = r.runs(5)
             totals = reports.traffic_totals(r) if has_sql(r) else {}
             devices = reports.device_summary(r) if has_sql(r) else []
-        spof = [x for x in topology.failure_analysis(stand.up_links(), list(stand.devices)) if x["lost"]]
-        return page(request, "index.html", stand=stand, runs=runs, totals=totals, devices=devices, spof=spof,
-                    svg=diagram.topology_svg(stand.devices, stand.links))
+        return page(request, "index.html", stand=stand, runs=runs, totals=totals, devices=devices,
+                    spof=spof.build(stand)["spof"], svg=diagram.topology_svg(stand.devices, stand.links))
 
     @app.get("/stand")
     def stand_page(request: Request):
@@ -404,11 +418,7 @@ def create_app(repo_factory, tz_name="Europe/Kaliningrad", now=None, api_key="")
     def failures_page(request: Request):
         with repo() as r:
             stand = r.stand()
-        linked = sorted({c for x in stand.links for c in (x.a, x.b)})
-        rows = topology.failure_analysis(stand.up_links(), linked)
-        return page(request, "failures.html", rows=rows, stand=stand,
-                    isolated=sorted(set(stand.devices) - set(linked)),
-                    pairs=len(topology.connected_pairs(stand.up_links(), linked)))
+        return page(request, "failures.html", report=spof.build(stand), kind_ru=spof.KIND_RU)
 
     @app.get("/config/{code}")
     def config_page(request: Request, code: str):

@@ -8,6 +8,7 @@
   export1c [--file F]            выгрузить итоги последнего прогона по оборудованию для 1С (CSV)
   config DEVICE [--diff FILE]    показать конфигурацию устройства (или отличия от эталонного файла)
   report                         отчёт в консоль
+  spof                           отчёт «Единые точки отказа»: перебор одиночных и парных отказов
   serve                          запустить HTTP API и веб-панель
 """
 import argparse
@@ -20,7 +21,7 @@ from datetime import timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import config, db, exchange, reports, service, simulate, topology
+from . import config, db, exchange, reports, service, simulate, spof
 from .domain import KINDS
 from .repository import MssqlRepository
 from .settings import Settings
@@ -127,11 +128,13 @@ def cmd_report(settings, args):
         print("\nТестовый трафик: " + ", ".join(f"{k} {v}" for k, v in sorted(totals.items())))
         unused = [h for h in reports.acl_hits(repo) if not h["hits"]]
         print("Строки ACL без срабатываний: " + (", ".join(f"{h['acl_name']}:{h['seq']}" for h in unused) or "нет"))
-    spof = [x for x in topology.failure_analysis(stand.up_links(), list(stand.devices)) if x["lost"]]
-    print("\nЕдиные точки отказа (одиночный отказ разрывает связь):")
-    for x in spof:
-        what = "линк" if x["kind"] == "link" else "устройство"
-        print(f"  {what:<10} {x['what']:<16} теряют связь пар: {len(x['lost'])}")
+    print("\nЕдиные точки отказа (одиночный отказ разрывает связь; подробно - команда spof):")
+    for x in spof.build(stand)["spof"]:
+        print(f"  {spof.KIND_RU[x['kind']]:<10} {x['what']:<16} теряют связь пар: {len(x['lost'])}")
+
+
+def cmd_spof(settings, args):
+    print(spof.render_text(spof.build(repo_for(settings).stand())), end="")
 
 
 def cmd_serve(settings, args):
@@ -161,12 +164,14 @@ def main(argv=None):
     p.add_argument("device")
     p.add_argument("--diff", help="файл эталонной конфигурации")
     sub.add_parser("report")
+    sub.add_parser("spof", help="отчёт «Единые точки отказа»")
     p = sub.add_parser("serve")
     p.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
     settings = Settings.from_env()
     {"init": cmd_init, "load": cmd_load, "run": cmd_run, "simulate": cmd_simulate, "import1c": cmd_import1c,
-     "export1c": cmd_export1c, "config": cmd_config, "report": cmd_report, "serve": cmd_serve}[args.cmd](settings, args)
+     "export1c": cmd_export1c, "config": cmd_config, "report": cmd_report, "spof": cmd_spof,
+     "serve": cmd_serve}[args.cmd](settings, args)
 
 
 if __name__ == "__main__":

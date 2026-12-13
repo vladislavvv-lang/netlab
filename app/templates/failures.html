@@ -1,17 +1,50 @@
 {% extends "base.html" %}
 {% block title %}Отказы{% endblock %}
 {% block content %}
-<h1>Анализ одиночных отказов</h1>
-<p class="muted">Стенд по очереди «роняет» каждый линк и каждое устройство и проверяет, какие пары устройств теряют связь.
-Связанных пар устройств сейчас: {{ pairs }}. Отказ, после которого связь теряется, – единая точка отказа.
-{% if isolated %}Не подключены к стенду и в анализ не входят: {{ isolated|join(', ') }}.{% endif %}</p>
+{% set r = report %}
+<h1>Единые точки отказа <a class="small" href="/api/spof.txt">отчёт текстом</a> <a class="small" href="/api/spof">JSON</a></h1>
+<p class="muted">Стенд по очереди «роняет» каждый рабочий линк и каждое устройство и проверяет, какие пары устройств теряют связь.
+Отказ, после которого связь теряется, – единая точка отказа. Пары с самим отказавшим устройством не считаются.
+{% if r.disabled %}Уже отключены и считаются отказавшими: {{ r.disabled|join(', ') }}.{% endif %}
+{% if r.isolated %}Не подключены к стенду и в перебор не входят: {{ r.isolated|join(', ') }}.{% endif %}</p>
+<div class="grid">
+  <div class="card kpi"><div class="l">Проверено отказов</div><div class="v">{{ r.checked }}</div>
+    <div class="s">линков {{ r.links }}, устройств {{ r.devices }}</div></div>
+  <div class="card kpi"><div class="l">Единые точки отказа</div><div class="v {{ 'err' if r.spof }}">{{ r.spof|length }}</div>
+    <div class="s">{{ 'любой одиночный отказ стенд переживает' if not r.spof else 'отказ рвёт связь хотя бы одной пары' }}</div></div>
+  <div class="card kpi"><div class="l">Связанных пар</div><div class="v">{{ r.pairs }}</div>
+    <div class="s">пар устройств на исправном стенде</div></div>
+  <div class="card kpi"><div class="l">Парные отказы</div><div class="v">{{ r.double|length }}</div>
+    <div class="s">по отдельности не опасны, вместе рвут связь</div></div>
+</div>
+<h2 class="sec">Все одиночные отказы</h2>
 <table>
   <tr><th>Отказ</th><th>Что отказало</th><th class="num">Потеряно пар</th><th>Кто теряет связь</th></tr>
-  {% for x in rows %}
-  <tr><td>{{ 'линк' if x.kind == 'link' else 'устройство' }}</td><td><b>{{ x.what }}</b></td>
+  {% for x in r.rows %}
+  <tr><td>{{ kind_ru[x.kind] }}</td><td class="nowrap"><b>{{ x.what }}</b></td>
     <td class="num {{ 'err' if x.lost }}">{{ x.lost|length }}</td>
-    <td>{% if x.lost %}{% for a, b in x.lost[:8] %}<span class="pair">{{ a }} ↔ {{ b }}</span>{% endfor %}{% if x.lost|length > 8 %} <span class="muted">и ещё {{ x.lost|length - 8 }}</span>{% endif %}
-      {% else %}<span class="badge PASS">остальные не теряют связь</span>{% endif %}</td></tr>
+    <td>{% for a, b in x.lost %}<span class="pair">{{ a }} ↔ {{ b }}</span>{% else %}<span class="badge PASS">остальные не теряют связь</span>{% endfor %}</td></tr>
   {% endfor %}
 </table>
+<div class="two" style="margin-top:16px">
+  <div class="card">
+    <h2>Итог: единые точки отказа</h2>
+    {% if r.spof %}
+    <table>
+      <tr><th>Отказ</th><th>Элемент</th><th class="num">Потеряно пар</th></tr>
+      {% for x in r.spof %}<tr><td>{{ kind_ru[x.kind] }}</td><td class="nowrap"><b>{{ x.what }}</b></td><td class="num err">{{ x.lost|length }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p><span class="badge PASS">нет: любой одиночный отказ стенд переживает</span></p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Парные отказы</h2>
+    <p class="muted">Два элемента, каждый из которых по отдельности связь не рвёт, а вместе – рвут: резерв есть, но только один.</p>
+    {% if r.double %}
+    <table>
+      <tr><th>Отказывают вместе</th><th class="num">Потеряно пар</th></tr>
+      {% for x in r.double %}<tr><td>{{ x.what }}</td><td class="num err">{{ x.lost|length }}</td></tr>{% endfor %}
+    </table>
+    {% else %}<p><span class="badge PASS">нет</span></p>{% endif %}
+  </div>
+</div>
 {% endblock %}
