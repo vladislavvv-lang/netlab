@@ -37,6 +37,13 @@
       "group": "test"
     },
     {
+      "label": "Покрытие тестами (без базы)",
+      "type": "shell",
+      "command": ".venv/bin/python -m pytest -q --cov=app --cov-report=term-missing --cov-report=html",
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
       "label": "Линтер",
       "type": "shell",
       "command": ".venv/bin/flake8 app tests",
@@ -70,6 +77,12 @@
       "label": "Отчёт в консоль",
       "type": "shell",
       "command": "docker compose run --rm --no-deps app python -m app.main report",
+      "problemMatcher": []
+    },
+    {
+      "label": "Отчёт: единые точки отказа",
+      "type": "shell",
+      "command": "docker compose run --rm --no-deps app python -m app.main spof",
       "problemMatcher": []
     },
     {
