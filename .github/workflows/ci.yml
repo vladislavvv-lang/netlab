@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   lint:
@@ -27,8 +28,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Тесты без базы (интеграционные пропускаются)
-        run: pytest -q --junitxml=report-unit.xml
+      # без базы не выполняются SQL-запросы хранилища и отчётов, поэтому порог ниже, чем у полного прогона
+      - name: Тесты без базы (интеграционные пропускаются), покрытие не ниже 85 %
+        run: pytest -q --junitxml=report-unit.xml --cov=app --cov-report=term-missing --cov-fail-under=85
+      - name: Таблица покрытия в итоги прогона
+        if: always()
+        run: coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -60,13 +65,30 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: Все тесты на SQL Server
-        run: pytest -q --junitxml=report-integration.xml
+      # порог чуть ниже фактического покрытия: падение покрытия при новых изменениях остановит CI
+      - name: Все тесты на SQL Server, покрытие не ниже 94 %
+        run: >-
+          pytest -q --junitxml=report-integration.xml --cov=app --cov-report=term-missing
+          --cov-report=xml:coverage.xml --cov-report=html:htmlcov --cov-fail-under=94
+      - name: Покрытие по модулям
+        if: always()
+        run: |
+          coverage report --show-missing > coverage.txt
+          cat coverage.txt
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: report-integration
           path: report-integration.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: |
+            coverage.txt
+            coverage.xml
+            htmlcov/
 
   docker-build:
     needs: [unit-tests, integration-tests]
