@@ -148,3 +148,44 @@ def test_web_pages_render(repo):
     run_id = repo.runs(1)[0]["id"]
     page = c.get(f"/runs/{run_id}?status=FAIL").text
     assert "ACL-07" in page and "PATH-01" not in page
+    assert len(c.get("/api/spof").json()["spof"]) == 7
+
+
+def link_id(repo, a, b):
+    """Номера линков в базе после очистки таблиц не начинаются с 1, поэтому линк ищется по концам."""
+    return next(x.id for x in repo.links() if {x.a, x.b} == {a, b})
+
+
+def test_access_key_protects_changes_in_database(repo):
+    from fastapi.testclient import TestClient
+
+    from app.api import create_app
+
+    c = TestClient(create_app(lambda: MssqlRepository(db.connect(SETTINGS)), now=lambda: NOW, api_key="db-key"))
+    uplink = link_id(repo, "CORE-1", "FW-1")
+    assert c.patch(f"/api/links/{uplink}", json={"enabled": False}).status_code == 401
+    assert c.delete("/api/acl/DIST-1/10", headers={"X-API-Key": "db-key-2"}).status_code == 403
+    assert all(x.enabled for x in repo.links()) and [e.seq for e in repo.acl("DIST-1")] == [10, 20, 30]
+    assert c.delete("/api/acl/DIST-1/10", headers={"X-API-Key": "db-key"}).status_code == 204
+    assert c.patch(f"/api/links/{uplink}", json={"enabled": False}, headers={"X-API-Key": "db-key"}).status_code == 200
+    assert [e.seq for e in repo.acl("DIST-1")] == [20, 30]
+    assert not next(x for x in repo.links() if x.id == uplink).enabled
+
+
+def test_cli_report_spof_and_export_read_database(repo, monkeypatch, capsys, tmp_path):
+    """Команды report, spof и export1c работают с SQL Server (здесь - тестовая база netlab_test)."""
+    from app import main
+
+    monkeypatch.setenv("DB_NAME", SETTINGS.db_name)
+    service.load_scenarios(BASIC, repo)
+    service.run_suite(repo, now=lambda: NOW)
+    repo.set_link_enabled(link_id(repo, "DIST-1", "DIST-2"), False)
+    main.main(["report"])
+    out = capsys.readouterr().out
+    assert "Последний прогон" in out and "пройдено 27, провалено 3" in out and "Единые точки отказа" in out
+    main.main(["spof"])
+    out = capsys.readouterr().out
+    assert "Уже отключены и считаются отказавшими: DIST-1 – DIST-2." in out and "единых точек отказа 9" in out
+    target = tmp_path / exchange.RESULTS_FILE
+    main.main(["export1c", "--file", str(target)])
+    assert target.read_text(encoding="utf-8").startswith("\ufeffКод;Наименование;Дата;Прогон")
