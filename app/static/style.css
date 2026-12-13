@@ -12,6 +12,9 @@ nav { display: flex; gap: 2px; flex-wrap: wrap; }
 nav a { color: #cde9ec; text-decoration: none; padding: 7px 11px; border-radius: 6px; }
 nav a:hover { background: rgba(255,255,255,.08); }
 nav a.on { background: #fff; color: #0f3d4c; font-weight: 600; }
+form.key { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+form.key input { min-width: 0; width: 120px; padding: 5px 8px; }
+form.key span { color: #cde9ec; font-size: 12.5px; }
 main { padding: 24px 28px; max-width: 1360px; }
 h1 { font-size: 22px; margin: 0 0 16px; }
 h1 .muted { font-size: 15px; font-weight: 400; }

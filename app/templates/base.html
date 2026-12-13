@@ -22,6 +22,11 @@
     <a href="/rejected" class="{{ 'on' if active == 'rejected' }}">Ошибки данных</a>
     <a href="/docs">API</a>
   </nav>
+  <form method="post" action="/key" class="key" title="Изменения ACL, линков и сценариев – только с ключом доступа">
+    <input type="hidden" name="back" value="{{ here }}">
+    {% if key_ok %}<span>ключ введён</span><button class="ghost small" name="forget" value="1">Сбросить ключ</button>
+    {% else %}<input type="password" name="key" placeholder="Ключ доступа" aria-label="Ключ доступа" autocomplete="off"><button class="small">Ввести</button>{% endif %}
+  </form>
 </header>
 <main>
 {% block content %}{% endblock %}

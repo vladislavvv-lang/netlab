@@ -13,7 +13,7 @@
   <div class="card kpi"><div class="l">Тестовый трафик</div><div class="v">{{ totals.values()|sum }}</div>
     <div class="s">доставлено {{ totals.get('DELIVERED', 0) }}, заблокировано {{ totals.get('BLOCKED', 0) }}, нет маршрута {{ totals.get('UNREACHABLE', 0) }}</div></div>
   <div class="card kpi"><div class="l">Единые точки отказа</div><div class="v">{{ spof|length }}</div>
-    <div class="s"><a href="/failures">анализ одиночных отказов</a></div></div>
+    <div class="s"><a href="/failures">отчёт: одиночные и парные отказы</a></div></div>
 </div>
 <div class="two">
   <div class="card">

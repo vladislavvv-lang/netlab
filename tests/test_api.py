@@ -1,16 +1,19 @@
-"""HTTP API и страницы панели на хранилище в памяти (без базы)."""
+"""HTTP API и страницы панели на хранилище в памяти (без базы). Клиент передаёт верный ключ доступа,
+проверки самого ключа - в test_access.py."""
 from fastapi.testclient import TestClient
 
 from app.api import create_app
 from tests.conftest import NOW
 
+KEY = "stand-key-2026"
+
 
 def client_for(repo):
-    return TestClient(create_app(lambda: repo, now=lambda: NOW))
+    return TestClient(create_app(lambda: repo, now=lambda: NOW, api_key=KEY), headers={"X-API-Key": KEY})
 
 
 def test_health(repo):
-    assert client_for(repo).get("/api/health").json() == {"status": "ok", "version": "1.1.0", "devices": 7,
+    assert client_for(repo).get("/api/health").json() == {"status": "ok", "version": "1.2.0", "devices": 7,
                                                           "scenarios": 30}
 
 

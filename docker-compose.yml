@@ -34,7 +34,9 @@ services:
 
   app:
     build: .
-    environment: *db-env
+    environment:
+      <<: *db-env
+      API_KEY: ${API_KEY:-}      # ключ доступа для изменений стенда; пустой - изменения запрещены
     depends_on:
       init:
         condition: service_completed_successfully
@@ -51,7 +53,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["python", "-m", "pytest", "-q"]
+    command: ["python", "-m", "pytest", "-q", "--cov=app", "--cov-report=term-missing"]
 
 volumes:
   mssql-data:
