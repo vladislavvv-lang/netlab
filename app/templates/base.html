@@ -24,7 +24,7 @@
   </nav>
   <form method="post" action="/key" class="key" title="Изменения ACL, линков и сценариев – только с ключом доступа">
     <input type="hidden" name="back" value="{{ here }}">
-    {% if key_ok %}<span>ключ введён, изменения разрешены</span><button class="ghost small" name="forget" value="1">Сбросить ключ</button>
+    {% if key_ok %}<span>ключ введён</span><button class="ghost small" name="forget" value="1">Сбросить ключ</button>
     {% else %}<input type="password" name="key" placeholder="Ключ доступа" aria-label="Ключ доступа" autocomplete="off"><button class="small">Ввести</button>{% endif %}
   </form>
 </header>

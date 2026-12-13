@@ -93,7 +93,7 @@ def test_key_field_in_panel(repo):
     r = c.post("/key", data={"key": KEY, "back": "/acl"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/acl"
     assert "httponly" in r.headers["set-cookie"].lower() and "samesite=strict" in r.headers["set-cookie"].lower()
-    assert "изменения разрешены" in c.get("/acl").text
+    assert "ключ введён" in c.get("/acl").text and 'name="forget"' in c.get("/acl").text
     assert c.post("/acl/DIST-1/10/delete", follow_redirects=False).status_code == 303
     assert [e.seq for e in repo.acl("DIST-1")] == [20, 30]
     c.post("/key", data={"forget": "1", "back": "/stand"}, follow_redirects=False)
